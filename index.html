@@ -26,6 +26,11 @@ input:disabled,button:disabled{opacity:.45}
 #name{flex:0 1 200px}
 #text{flex:1 1 auto}
 .r2{display:contents}
+.sw{display:flex;gap:6px;align-items:center;flex:none}
+.sw button{width:24px;height:24px;border:0;padding:0;cursor:pointer;background:var(--c);outline-offset:3px;border-radius:2px}
+.sw button[aria-checked=true]{outline:2px solid #fff}
+.sw button:focus-visible{outline:2px solid #fff}
+@media(max-width:640px){.sw{gap:5px}.sw button{width:22px;height:22px}}
 .anon{display:flex;align-items:center;gap:8px;height:46px;padding:0 4px;font-size:15px;color:var(--ink);cursor:pointer;user-select:none;white-space:nowrap}
 .anon input{appearance:none;width:20px;height:20px;border:1.5px solid var(--dim);border-radius:3px;margin:0;display:grid;place-items:center;cursor:pointer}
 .anon input:checked{background:var(--blue);border-color:var(--blue)}
@@ -82,6 +87,7 @@ button:focus-visible,.anon input:focus-visible{outline:2px solid #fff;outline-of
   <form id="f" autocomplete="off">
     <input type="text" id="name" maxlength="16" placeholder="닉네임" aria-label="닉네임">
     <label class="anon"><input type="checkbox" id="anon"> 익명</label>
+    <div class="sw" id="sw" role="radiogroup" aria-label="별 색"></div>
     <div class="r2">
       <input type="text" id="text" maxlength="100" placeholder="하고 싶은 말" aria-label="하고 싶은 말" required>
       <button class="go" id="go" type="submit">남기기</button>
@@ -249,6 +255,12 @@ if(!reduce)setTimeout(()=>{rocket(cols*.32,skyRows*.3,0,true);setTimeout(()=>roc
 const nameI=$('name'),anonI=$('anon'),textI=$('text'),drawer=$('drawer');
 try{nameI.value=localStorage.getItem('gb-name')||''}catch(_){}
 anonI.addEventListener('change',()=>{nameI.disabled=anonI.checked});
+const SW=['#3d5cff','#f2f3f8','#ff5a4a','#ffd23f','#35f0b0','#8a6bff'],SWN=['파랑','하양','빨강','노랑','민트','보라'];
+let pick=SW[0];try{const v=localStorage.getItem('gb-color');if(SW.includes(v))pick=v}catch(_){}
+function drawSw(){$('sw').innerHTML=SW.map((c,i)=>`<button type="button" role="radio" style="--c:${c}" data-c="${c}" aria-label="${SWN[i]}" title="${SWN[i]}" aria-checked="${c===pick}"></button>`).join('')}
+drawSw();
+$('sw').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const r=b.getBoundingClientRect();pick=b.dataset.c;try{localStorage.setItem('gb-color',pick)}catch(_){}drawSw();
+  if(reduce)burst(r.left/C+1,skyRows*.35,ci(pick));else rocket(r.left/C+1,skyRows*(.25+Math.random()*.15),ci(pick),false)});
 $('open').addEventListener('click',()=>{drawer.classList.add('on');$('close').focus()});
 $('close').addEventListener('click',()=>{drawer.classList.remove('on');$('open').focus()});
 addEventListener('keydown',e=>{if(e.key==='Escape')drawer.classList.remove('on')});
@@ -298,7 +310,7 @@ $('f').addEventListener('submit',async e=>{
   e.preventDefault();
   const text=textI.value.trim();if(!text){textI.focus();return}
   const anon=anonI.checked,name=anon?'':nameI.value.trim().slice(0,16);
-  const m={name,anon,text:text.slice(0,100),color:PAL[Math.floor(Math.random()*PAL.length)]};
+  const m={name,anon,text:text.slice(0,100),color:pick};
   if(!configured){sendOff(m);showThanks();textI.value='';note('미리보기예요. Firebase 설정을 넣으면 실제로 저장돼요.');return}
   if(Date.now()-lastSent<8000){note('잠깐만요, 조금 있다가 다시 남겨주세요.');return}
   try{if(!anon)localStorage.setItem('gb-name',name)}catch(_){}
