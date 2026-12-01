@@ -47,6 +47,14 @@ button:focus-visible,.anon input:focus-visible{outline:2px solid #fff;outline-of
 .thanks small{display:block;margin-top:10px;font:400 clamp(13px,1.6vw,16px) var(--font);color:#b9c2ff}
 .note{max-width:1240px;margin:8px auto 0;font-size:13px;color:#ffb3a8}.note:empty{display:none}
 .open[hidden]{display:none}
+.cam{position:fixed;top:max(14px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));z-index:6;font:500 14px var(--font);color:var(--ink);background:rgba(4,5,11,.6);border:1px solid var(--line);border-radius:4px;height:40px;padding:0 14px;cursor:pointer}
+.cam[aria-pressed=true]{border-color:var(--blue);color:#c9d3ff}
+.cam[hidden]{display:none}
+.camwrap{position:fixed;left:max(14px,env(safe-area-inset-left));top:calc(max(14px,env(safe-area-inset-top)) + 50px);z-index:6;width:150px;pointer-events:none}
+.camwrap[hidden]{display:none}
+.camwrap video{width:100%;aspect-ratio:4/3;object-fit:cover;transform:scaleX(-1);border-radius:4px;border:1px solid var(--line);opacity:.8;display:block;background:#000}
+.camwrap p{margin:6px 0 0;font-size:12px;color:#c9d3ff;text-shadow:0 1px 4px #000}
+@media(max-width:640px){.camwrap{width:110px}}
 .open{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:6;font:500 14px var(--font);color:var(--ink);background:rgba(4,5,11,.6);border:1px solid var(--line);border-radius:4px;height:40px;padding:0 14px;cursor:pointer;display:flex;align-items:center;gap:8px}
 .open b{color:#8fa2ff;font-weight:700;font-variant-numeric:tabular-nums}
 .drawer{position:fixed;top:0;right:0;bottom:0;z-index:7;width:min(380px,100%);background:#070a1c;border-left:1px solid var(--line);transform:translateX(100%);transition:transform .25s ease;display:flex;flex-direction:column}
@@ -78,6 +86,8 @@ button:focus-visible,.anon input:focus-visible{outline:2px solid #fff;outline-of
 <button class="open" id="open" type="button" aria-controls="drawer" hidden>방명록 <b id="total">0</b></button>
 
 <button class="open" id="admin" type="button" hidden>주인 로그인</button>
+<button class="cam" id="cam" type="button" aria-pressed="false">카메라 모드</button>
+<div class="camwrap" id="camwrap" hidden><video id="vid" playsinline muted></video><p id="camtip"></p></div>
 
 <aside class="drawer" id="drawer" aria-label="남긴 글 목록">
   <div class="dh"><h2>남긴 글</h2><span style="display:flex;gap:4px;align-items:center"><button class="del" id="logout" type="button">로그아웃</button><button class="x" id="close" type="button" aria-label="닫기">×</button></span></div>
@@ -248,6 +258,7 @@ function draw(now){
   if(reduce||Math.sin(now/400)>0){g.fillStyle='#ff3b3b';g.fillRect(starTop.nx*C,(starTop.ny-1)*C,C,C);g.fillRect(starTop.lx*C,(starTop.ly-1)*C,C,C)}
   for(let y=0;y<rows;y++){const r=y*cols;for(let x=0;x<cols;x++){const l=life[r+x];if(l>0){g.globalAlpha=Math.min(1,l*1.6);shape(x,y,l,vari[r+x],PAL[col[r+x]]||PAL[0])}}}
   g.globalAlpha=1;
+  drawHands();
 }
 requestAnimationFrame(draw);
 
@@ -279,6 +290,68 @@ $('open').addEventListener('click',()=>{drawer.classList.add('on');$('close').fo
 $('close').addEventListener('click',()=>{drawer.classList.remove('on');$('open').focus()});
 addEventListener('keydown',e=>{if(e.key==='Escape')drawer.classList.remove('on')});
 const note=t=>{$('note').textContent=t||''};
+
+/* ---------- camera: close your hand, then open it ---------- */
+const MP='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21';
+const camBtn=$('cam'),vid=$('vid'),camWrap=$('camwrap'),camTip=$('camtip');
+let hl=null,stream=null,camOn=false,lastVT=-1,hands=[],handState=[];
+const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function openness(lm){let n=0;for(const [t,p] of [[8,6],[12,10],[16,14],[20,18]])if(d2(lm[t],lm[0])>d2(lm[p],lm[0])*1.12)n++;return n}
+async function startCam(){
+  camBtn.disabled=true;camBtn.textContent='불러오는 중…';
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+    vid.srcObject=stream;await vid.play();
+    if(!hl){
+      const {FilesetResolver,HandLandmarker}=await import(MP+'/vision_bundle.mjs');
+      const fs=await FilesetResolver.forVisionTasks(MP+'/wasm');
+      const opts=d=>({baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:d},runningMode:'VIDEO',numHands:2});
+      try{hl=await HandLandmarker.createFromOptions(fs,opts('GPU'))}catch(_){hl=await HandLandmarker.createFromOptions(fs,opts('CPU'))}
+    }
+    camOn=true;camWrap.hidden=false;camBtn.textContent='카메라 끄기';camBtn.setAttribute('aria-pressed','true');
+    camTip.textContent='손을 꽉 쥐었다가 활짝 펴 보세요';
+    requestAnimationFrame(track);
+  }catch(err){
+    stopCam();
+    note(err&&err.name==='NotAllowedError'?'카메라 권한이 거부됐어요. 브라우저 설정에서 카메라를 허용해 주세요.':'카메라를 켤 수 없어요.');
+  }finally{camBtn.disabled=false}
+}
+function stopCam(){camOn=false;hands=[];handState=[];if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  vid.srcObject=null;camWrap.hidden=true;camBtn.textContent='카메라 모드';camBtn.setAttribute('aria-pressed','false')}
+function track(){
+  if(!camOn)return;requestAnimationFrame(track);
+  if(vid.readyState<2||vid.currentTime===lastVT)return;lastVT=vid.currentTime;
+  let res;try{res=hl.detectForVideo(vid,performance.now())}catch(_){return}
+  const lms=res.landmarks||[];
+  hands=lms.map(lm=>({x:(1-lm[9].x)*W,y:lm[9].y*H,o:openness(lm)}));
+  if(!hands.length)camTip.textContent='손을 카메라에 보여주세요';
+  hands.forEach((h,i)=>{
+    const st=handState[i]||(handState[i]={closed:0,armed:false,last:0});
+    if(h.o<=1){st.closed++;if(st.closed>=3){st.armed=true;camTip.textContent='좋아요, 이제 활짝!'}}
+    else if(h.o>=3){
+      if(st.armed&&performance.now()-st.last>500){
+        st.last=performance.now();st.armed=false;
+        const x=h.x/C,y=Math.min(h.y/C,skyRows-6);
+        burst(x,y,ci(pick),true);
+        if(!reduce)setTimeout(()=>burst(x+(Math.random()-.5)*20,y-6-Math.random()*8,Math.floor(Math.random()*PAL.length),false),180);
+        camTip.textContent='펑! 다시 쥐었다 펴 보세요';
+      }
+      st.closed=0;
+    }
+  });
+  handState.length=hands.length;
+}
+function drawHands(){
+  if(!camOn)return;
+  for(const h of hands){
+    const x=Math.round(h.x/C)*C,y=Math.round(Math.min(h.y/C,skyRows-2))*C,r=h.o<=1?1:2;
+    g.strokeStyle=h.o<=1?'#ffd23f':'rgba(255,255,255,.75)';g.lineWidth=1;
+    for(let i=-r;i<=r;i++)for(let j=-r;j<=r;j++)if(Math.max(Math.abs(i),Math.abs(j))===r)g.strokeRect(x+i*C+.5,y+j*C+.5,C-1,C-1);
+  }
+}
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)camBtn.hidden=true;
+camBtn.addEventListener('click',()=>camOn?stopCam():startCam());
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&camOn)stopCam()});
 
 /* ---------- data (Firebase) ---------- */
 // ▼▼▼ Firebase 콘솔에서 복사한 설정으로 바꿔주세요 ▼▼▼
