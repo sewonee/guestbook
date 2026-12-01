@@ -248,7 +248,15 @@ function draw(now){
 }
 requestAnimationFrame(draw);
 
-cv.addEventListener('pointerdown',e=>{const x=e.clientX/C,y=e.clientY/C;if(y<skyRows-4){if(reduce)burst(x,y,Math.floor(Math.random()*PAL.length));else rocket(x,y,Math.floor(Math.random()*PAL.length),false)}});
+let dragC=-1,lastTrail=0;
+cv.addEventListener('pointerdown',e=>{const x=e.clientX/C,y=Math.min(e.clientY/C,skyRows-3);
+  const c=Math.floor(Math.random()*PAL.length);burst(x,y,c,false);dragC=c;
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{if(dragC<0||reduce)return;const t=performance.now();if(t-lastTrail<30)return;lastTrail=t;
+  const x=e.clientX/C,y=Math.min(e.clientY/C,skyRows-3);
+  for(let i=0;i<4;i++){const a=Math.random()*Math.PI*2,v=.1+Math.random()*.35;P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,age:0,max:25+Math.random()*25,c:dragC,drag:.95,g:G*.6,tw:true})}});
+const endDrag=e=>{if(dragC>=0&&!reduce&&e.type==='pointerup'){}dragC=-1};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',endDrag);
 if(!reduce)setTimeout(()=>{rocket(cols*.32,skyRows*.3,0,true);setTimeout(()=>rocket(cols*.68,skyRows*.24,3,false),500)},300);
 
 /* ---------- UI ---------- */
