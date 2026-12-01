@@ -5,14 +5,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>박세원의 2026 방명록</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gothic+A1:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: quiet, playful, minimal — the page is the night sky and nothing else.
    IDEA: pixel fireworks on a grid, like a generative tile print; each message is set in pixels, then shatters.
    PICTURE: full-screen grid canvas — squares, triangles, pinwheels and outlines bloom and decay; a faint pixel Seoul skyline sits at the bottom.
-   COLOUR and TYPE: black #04050b into navy #0b1336, electric blue #3d5cff lead, white and a few warm accents; Noto Sans KR (gothic) everywhere.
+   COLOUR and TYPE: black #04050b into navy #0b1336, electric blue #3d5cff lead, white and a few warm accents; Gothic A1 (classic Korean gothic, close to Yoon Gothic) everywhere.
    LAYOUT: canvas fills the screen; one long input bar along the bottom; a small list button top-right. */
-:root{color-scheme:dark;--bg:#04050b;--navy:#0b1336;--blue:#3d5cff;--ink:#eef0f7;--dim:#8a90ad;--line:rgba(255,255,255,.14);--font:'Noto Sans KR',system-ui,sans-serif}
+:root{color-scheme:dark;--bg:#04050b;--navy:#0b1336;--blue:#3d5cff;--ink:#eef0f7;--dim:#8a90ad;--line:rgba(255,255,255,.14);--font:'Gothic A1','Apple SD Gothic Neo',system-ui,sans-serif}
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);overflow:hidden}
@@ -33,6 +33,10 @@ input:disabled,button:disabled{opacity:.45}
 .go{font:700 15px var(--font);color:#fff;background:var(--blue);border:0;border-radius:4px;height:46px;padding:0 22px;cursor:pointer;white-space:nowrap}
 .go:hover:not(:disabled){background:#5571ff}
 button:focus-visible,.anon input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.thanks{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:4;text-align:center;pointer-events:none;opacity:0;transition:opacity .9s ease,transform 1.2s ease;width:min(92vw,720px)}
+.thanks.on{opacity:1;transform:translate(-50%,-56%)}
+.thanks p{margin:0;font:500 clamp(22px,4.2vw,40px)/1.35 var(--font);letter-spacing:-.01em;text-shadow:0 0 24px rgba(61,92,255,.7),0 0 2px rgba(255,255,255,.6)}
+.thanks small{display:block;margin-top:10px;font:400 clamp(13px,1.6vw,16px) var(--font);color:#b9c2ff}
 .note{max-width:1240px;margin:8px auto 0;font-size:13px;color:#ffb3a8}.note:empty{display:none}
 .open[hidden]{display:none}
 .open{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:6;font:500 14px var(--font);color:var(--ink);background:rgba(4,5,11,.6);border:1px solid var(--line);border-radius:4px;height:40px;padding:0 14px;cursor:pointer;display:flex;align-items:center;gap:8px}
@@ -72,6 +76,8 @@ button:focus-visible,.anon input:focus-visible{outline:2px solid #fff;outline-of
   <ul id="list"></ul>
 </aside>
 
+<div class="thanks" id="thanks" aria-live="polite"><p>2027년에도 잘 부탁드립니다</p><small>남겨줘서 고마워요 · 박세원</small></div>
+
 <div class="bar" id="bar">
   <form id="f" autocomplete="off">
     <input type="text" id="name" maxlength="16" placeholder="닉네임" aria-label="닉네임">
@@ -86,7 +92,7 @@ button:focus-visible,.anon input:focus-visible{outline:2px solid #fff;outline-of
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import {getFirestore,collection,addDoc,serverTimestamp,onSnapshot,query,orderBy,limit,deleteDoc,doc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,collection,addDoc,setDoc,serverTimestamp,onSnapshot,query,orderBy,limit,deleteDoc,doc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 {
 const PAL=['#3d5cff','#3d5cff','#f2f3f8','#ff5a4a','#ffd23f','#35f0b0','#8a6bff'];
@@ -153,6 +159,30 @@ function shape(x,y,l,v,c){
 }
 function stamp(x,y,ci,l=1){x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=cols||y>=rows)return;const i=y*cols+x;if(life[i]<l){life[i]=l;col[i]=ci;vari[i]=Math.random()*255|0}}
 
+/* ---------- name stars ---------- */
+let nameStars=[];
+function hash(str){let h=2166136261;for(const ch of str){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function placeStar(id){const h=hash(id),h2=hash(id+'y');return{fx:.05+(h%1000)/1000*.9,fy:.07+(h2%1000)/1000*.5}}
+function drawNameStars(now){
+  const fs=Math.max(11,Math.min(13,C+5));
+  g.font=`500 ${fs}px 'Gothic A1','Apple SD Gothic Neo',sans-serif`;g.textBaseline='middle';
+  for(const s of nameStars){
+    const born=Math.min(1,(now-s.born)/1500);if(born<=0)continue;
+    const x=Math.round(s.fx*cols)*C,y=Math.round(s.fy*skyRows)*C;
+    const tw=reduce?1:.75+.25*Math.sin(now/(600+s.p*90)+s.p);
+    g.globalAlpha=born*tw;g.fillStyle=s.c;
+    g.fillRect(x,y,C,C);g.globalAlpha=born*tw*.55;g.fillRect(x-C,y,C,C);g.fillRect(x+C,y,C,C);g.fillRect(x,y-C,C,C);g.fillRect(x,y+C,C,C);
+    if(s.name){g.globalAlpha=born*.78;g.fillStyle='#dfe4ff';g.fillText(s.name,x+C*2.4,y+C/2)}
+  }
+  g.globalAlpha=1;
+}
+function setStars(list){
+  const old=new Map(nameStars.map(s=>[s.id,s]));
+  nameStars=list.map(x=>old.get(x.id)||{id:x.id,name:x.name,c:x.color,p:hash(x.id)%7,born:performance.now()-(firstLoad?2000:-1200),...placeStar(x.id)});
+  firstLoad=false;
+}
+let firstLoad=true;
+
 /* ---------- particles ---------- */
 const P=[],R=[];
 const G=.0065; // gravity, cells per frame²
@@ -205,6 +235,7 @@ function draw(now){
     if(!reduce&&--next<=0){next=150+Math.random()*130|0;launchRandom();if(Math.random()<.3)setTimeout(launchRandom,250)}}
   g.drawImage(sky,0,0,W,H);
   for(const s of stars){const a=reduce?.5:.25+.3*Math.sin(now/800+s.p);if(a>.2){g.fillStyle=`rgba(220,228,255,${a})`;g.fillRect(s.x*C+C*.35,s.y*C+C*.35,C*.3,C*.3)}}
+  drawNameStars(now);
   if(reduce||Math.sin(now/400)>0){g.fillStyle='#ff3b3b';g.fillRect(starTop.nx*C,(starTop.ny-1)*C,C,C);g.fillRect(starTop.lx*C,(starTop.ly-1)*C,C,C)}
   for(let y=0;y<rows;y++){const r=y*cols;for(let x=0;x<cols;x++){const l=life[r+x];if(l>0){g.globalAlpha=Math.min(1,l*1.6);shape(x,y,l,vari[r+x],PAL[col[r+x]]||PAL[0])}}}
   g.globalAlpha=1;
@@ -238,7 +269,12 @@ const configured=!firebaseConfig.apiKey.startsWith('YOUR');
 const fbApp=configured?initializeApp(firebaseConfig):null;
 const db=fbApp?getFirestore(fbApp):null,auth=fbApp?getAuth(fbApp):null;
 const isAdminView=location.hash==='#admin';
-let all=[],unsub=null,lastSent=0;
+let all=[],unsub=null,lastSent=0,thanksT=0;
+function showThanks(){const t=$('thanks');clearTimeout(thanksT);t.classList.remove('on');
+  setTimeout(()=>{t.classList.add('on');thanksT=setTimeout(()=>t.classList.remove('on'),4200)},reduce?0:1300)}
+if(db)onSnapshot(query(collection(db,'stars'),orderBy('t','desc'),limit(150)),s=>{
+  setStars(s.docs.map(d=>{const x=d.data();return{id:d.id,name:typeof x.name==='string'?x.name.slice(0,16):'',color:PAL.includes(x.color)?x.color:PAL[2]}}));
+},()=>{});
 const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
 function render(){
   $('total').textContent=all.length;
@@ -253,7 +289,7 @@ $('list').addEventListener('click',async e=>{
   const del=e.target.closest('.del');
   if(del){e.stopPropagation();
     if(del.dataset.confirm!=='1'){del.dataset.confirm='1';del.textContent='정말 삭제?';setTimeout(()=>{if(del.isConnected){del.dataset.confirm='';del.textContent='삭제'}},3000);return}
-    try{await deleteDoc(doc(db,'entries',del.dataset.id))}catch(_){note('삭제하지 못했어요.')}
+    try{await deleteDoc(doc(db,'entries',del.dataset.id));deleteDoc(doc(db,'stars',del.dataset.id)).catch(()=>{})}catch(_){note('삭제하지 못했어요.')}
     return}
   const it=e.target.closest('.e');if(it){if(innerWidth<700)drawer.classList.remove('on');const m=all[+it.dataset.i];rocket(cols*(.3+Math.random()*.4),skyRows*.28,ci(m.color),true)}
 });
@@ -263,14 +299,16 @@ $('f').addEventListener('submit',async e=>{
   const text=textI.value.trim();if(!text){textI.focus();return}
   const anon=anonI.checked,name=anon?'':nameI.value.trim().slice(0,16);
   const m={name,anon,text:text.slice(0,100),color:PAL[Math.floor(Math.random()*PAL.length)]};
-  if(!configured){sendOff(m);textI.value='';note('미리보기예요. Firebase 설정을 넣으면 실제로 저장돼요.');return}
+  if(!configured){sendOff(m);showThanks();textI.value='';note('미리보기예요. Firebase 설정을 넣으면 실제로 저장돼요.');return}
   if(Date.now()-lastSent<8000){note('잠깐만요, 조금 있다가 다시 남겨주세요.');return}
   try{if(!anon)localStorage.setItem('gb-name',name)}catch(_){}
   $('go').disabled=true;note('');
   try{
-    await addDoc(collection(db,'entries'),{...m,t:serverTimestamp()});
-    lastSent=Date.now();sendOff(m);textI.value='';textI.blur();
-    note('남겨줘서 고마워요! 글은 세원이만 볼 수 있어요.');setTimeout(()=>{if($('note').textContent.startsWith('남겨줘서'))note('')},4000);
+    const ref=doc(collection(db,'entries'));
+    await setDoc(ref,{...m,t:serverTimestamp()});
+    setDoc(doc(db,'stars',ref.id),{name,color:m.color,t:serverTimestamp()}).catch(()=>{});
+    lastSent=Date.now();sendOff(m);showThanks();textI.value='';textI.blur();
+    
   }catch(err){note('저장하지 못했어요. 잠시 후 다시 시도해 주세요.')}
   finally{$('go').disabled=false}
 });
