@@ -24,7 +24,10 @@ input[type=text]::placeholder{color:#6d7393}
 input[type=text]:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(61,92,255,.25)}
 input:disabled,button:disabled{opacity:.45}
 #name{flex:0 1 200px}
-#text{flex:1 1 auto}
+#text{flex:1 1 auto;font:16px/1.5 var(--font);color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:4px;min-height:46px;max-height:132px;padding:11px 14px;outline:none;resize:none;display:block;overflow-y:auto}
+#text::placeholder{color:#6d7393}
+#text:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(61,92,255,.25)}
+form{align-items:flex-end}
 .r2{display:contents}
 .sw{display:flex;gap:6px;align-items:center;flex:none}
 .sw button{width:24px;height:24px;border:0;padding:0;cursor:pointer;background:var(--c);outline-offset:3px;border-radius:2px}
@@ -89,7 +92,7 @@ button:focus-visible,.anon input:focus-visible{outline:2px solid #fff;outline-of
     <label class="anon"><input type="checkbox" id="anon"> 익명</label>
     <div class="sw" id="sw" role="radiogroup" aria-label="별 색"></div>
     <div class="r2">
-      <input type="text" id="text" maxlength="100" placeholder="하고 싶은 말" aria-label="하고 싶은 말" required>
+      <textarea id="text" rows="1" maxlength="500" placeholder="하고 싶은 말" aria-label="하고 싶은 말" required></textarea>
       <button class="go" id="go" type="submit">남기기</button>
     </div>
   </form>
@@ -263,6 +266,9 @@ if(!reduce)setTimeout(()=>{rocket(cols*.32,skyRows*.3,0,true);setTimeout(()=>roc
 const nameI=$('name'),anonI=$('anon'),textI=$('text'),drawer=$('drawer');
 try{nameI.value=localStorage.getItem('gb-name')||''}catch(_){}
 anonI.addEventListener('change',()=>{nameI.disabled=anonI.checked});
+const grow=()=>{textI.style.height='auto';textI.style.height=Math.min(textI.scrollHeight+2,132)+'px'};
+textI.addEventListener('input',grow);
+textI.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&innerWidth>640){e.preventDefault();$('f').requestSubmit()}});
 const SW=['#3d5cff','#f2f3f8','#ff5a4a','#ffd23f','#35f0b0','#8a6bff'],SWN=['파랑','하양','빨강','노랑','민트','보라'];
 let pick=SW[0];try{const v=localStorage.getItem('gb-color');if(SW.includes(v))pick=v}catch(_){}
 function drawSw(){$('sw').innerHTML=SW.map((c,i)=>`<button type="button" role="radio" style="--c:${c}" data-c="${c}" aria-label="${SWN[i]}" title="${SWN[i]}" aria-checked="${c===pick}"></button>`).join('')}
@@ -318,7 +324,7 @@ $('f').addEventListener('submit',async e=>{
   e.preventDefault();
   const text=textI.value.trim();if(!text){textI.focus();return}
   const anon=anonI.checked,name=anon?'':nameI.value.trim().slice(0,16);
-  const m={name,anon,text:text.slice(0,100),color:pick};
+  const m={name,anon,text:text.slice(0,500),color:pick};
   if(!configured){sendOff(m);showThanks();textI.value='';note('미리보기예요. Firebase 설정을 넣으면 실제로 저장돼요.');return}
   if(Date.now()-lastSent<8000){note('잠깐만요, 조금 있다가 다시 남겨주세요.');return}
   try{if(!anon)localStorage.setItem('gb-name',name)}catch(_){}
@@ -327,7 +333,7 @@ $('f').addEventListener('submit',async e=>{
     const ref=doc(collection(db,'entries'));
     await setDoc(ref,{...m,t:serverTimestamp()});
     setDoc(doc(db,'stars',ref.id),{name,color:m.color,t:serverTimestamp()}).catch(()=>{});
-    lastSent=Date.now();sendOff(m);showThanks();textI.value='';textI.blur();
+    lastSent=Date.now();sendOff(m);showThanks();textI.value='';grow();textI.blur();
     
   }catch(err){note('저장하지 못했어요. 잠시 후 다시 시도해 주세요.')}
   finally{$('go').disabled=false}
@@ -344,7 +350,7 @@ if(isAdminView&&configured){
     $('open').hidden=true;adminBtn.hidden=!!u;
     if(!u)return;
     unsub=onSnapshot(query(collection(db,'entries'),orderBy('t','desc'),limit(500)),s=>{
-      all=s.docs.map(d=>{const x=d.data();return{id:d.id,name:typeof x.name==='string'?x.name.slice(0,16):'',anon:!!x.anon,text:String(x.text||'').slice(0,100),color:PAL.includes(x.color)?x.color:PAL[0],t:x.t&&x.t.toMillis?x.t.toMillis():0}});
+      all=s.docs.map(d=>{const x=d.data();return{id:d.id,name:typeof x.name==='string'?x.name.slice(0,16):'',anon:!!x.anon,text:String(x.text||'').slice(0,500),color:PAL.includes(x.color)?x.color:PAL[0],t:x.t&&x.t.toMillis?x.t.toMillis():0}});
       $('open').hidden=false;render();
     },()=>{note('이 계정으로는 방명록을 볼 수 없어요. 주인 계정으로 로그인해 주세요.');signOut(auth)});
   });
