@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>박세원의 2026 방명록</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: quiet, playful, minimal — the page is the night sky and nothing else.
+   IDEA: pixel fireworks on a grid, like a generative tile print; each message is set in pixels, then shatters.
+   PICTURE: full-screen grid canvas — squares, triangles, pinwheels and outlines bloom and decay; a faint pixel Seoul skyline sits at the bottom.
+   COLOUR and TYPE: black #04050b into navy #0b1336, electric blue #3d5cff lead, white and a few warm accents; Noto Sans KR (gothic) everywhere.
+   LAYOUT: canvas fills the screen; one long input bar along the bottom; a small list button top-right. */
+:root{color-scheme:dark;--bg:#04050b;--navy:#0b1336;--blue:#3d5cff;--ink:#eef0f7;--dim:#8a90ad;--line:rgba(255,255,255,.14);--font:'Noto Sans KR',system-ui,sans-serif}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 var(--font);overflow:hidden}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:rgba(4,5,11,.86);border-top:1px solid var(--line);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:12px max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+form{display:flex;gap:10px;align-items:center;max-width:1240px;margin:0 auto}
+input[type=text]{font:16px var(--font);color:var(--ink);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:4px;height:46px;padding:0 14px;outline:none}
+input[type=text]::placeholder{color:#6d7393}
+input[type=text]:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(61,92,255,.25)}
+input:disabled,button:disabled{opacity:.45}
+#name{flex:0 1 200px}
+#text{flex:1 1 auto}
+.r2{display:contents}
+.anon{display:flex;align-items:center;gap:8px;height:46px;padding:0 4px;font-size:15px;color:var(--ink);cursor:pointer;user-select:none;white-space:nowrap}
+.anon input{appearance:none;width:20px;height:20px;border:1.5px solid var(--dim);border-radius:3px;margin:0;display:grid;place-items:center;cursor:pointer}
+.anon input:checked{background:var(--blue);border-color:var(--blue)}
+.anon input:checked::after{content:"";width:8px;height:8px;background:#fff}
+.go{font:700 15px var(--font);color:#fff;background:var(--blue);border:0;border-radius:4px;height:46px;padding:0 22px;cursor:pointer;white-space:nowrap}
+.go:hover:not(:disabled){background:#5571ff}
+button:focus-visible,.anon input:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.note{max-width:1240px;margin:8px auto 0;font-size:13px;color:#ffb3a8}.note:empty{display:none}
+.open[hidden]{display:none}
+.open{position:fixed;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));z-index:6;font:500 14px var(--font);color:var(--ink);background:rgba(4,5,11,.6);border:1px solid var(--line);border-radius:4px;height:40px;padding:0 14px;cursor:pointer;display:flex;align-items:center;gap:8px}
+.open b{color:#8fa2ff;font-weight:700;font-variant-numeric:tabular-nums}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:7;width:min(380px,100%);background:#070a1c;border-left:1px solid var(--line);transform:translateX(100%);transition:transform .25s ease;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:max(14px,env(safe-area-inset-top)) 16px 14px 20px;border-bottom:1px solid var(--line)}
+.dh h2{margin:0;font:700 17px var(--font)}
+.x{background:none;border:0;color:var(--ink);font:400 26px var(--font);width:44px;height:44px;cursor:pointer}
+#list{list-style:none;margin:0;padding:8px 0 calc(16px + env(safe-area-inset-bottom));overflow-y:auto;flex:1}
+.e{padding:14px 20px;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;display:grid;grid-template-columns:10px minmax(0,1fr);gap:2px 12px}
+.e:hover{background:rgba(255,255,255,.04)}
+.sq{width:10px;height:10px;background:var(--c);margin-top:7px;grid-row:span 2}
+.meta{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--dim);flex-wrap:wrap}
+.who{color:var(--ink);font-weight:700;font-size:14px}
+.msg{margin:0;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere}
+.del{margin-left:auto;background:none;border:0;color:var(--dim);font:13px var(--font);cursor:pointer;padding:2px 4px}
+.del:hover{color:#ff8a7a}
+.empty{padding:28px 20px;color:var(--dim);font-size:14px}
+@media(max-width:640px){
+  form{flex-wrap:wrap;gap:8px}
+  #name{flex:1 1 0}
+  .r2{display:flex;gap:8px;flex:1 1 100%}
+  #text{flex:1 1 0}
+}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="픽셀 불꽃이 터지는 밤하늘"></canvas>
+<button class="open" id="open" type="button" aria-controls="drawer" hidden>방명록 <b id="total">0</b></button>
+
+<button class="open" id="admin" type="button" hidden>주인 로그인</button>
+
+<aside class="drawer" id="drawer" aria-label="남긴 글 목록">
+  <div class="dh"><h2>남긴 글</h2><span style="display:flex;gap:4px;align-items:center"><button class="del" id="logout" type="button">로그아웃</button><button class="x" id="close" type="button" aria-label="닫기">×</button></span></div>
+  <ul id="list"></ul>
+</aside>
+
+<div class="bar" id="bar">
+  <form id="f" autocomplete="off">
+    <input type="text" id="name" maxlength="16" placeholder="닉네임" aria-label="닉네임">
+    <label class="anon"><input type="checkbox" id="anon"> 익명</label>
+    <div class="r2">
+      <input type="text" id="text" maxlength="100" placeholder="하고 싶은 말" aria-label="하고 싶은 말" required>
+      <button class="go" id="go" type="submit">남기기</button>
+    </div>
+  </form>
+  <p class="note" id="note" role="status"></p>
+</div>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,collection,addDoc,serverTimestamp,onSnapshot,query,orderBy,limit,deleteDoc,doc} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getAuth,GoogleAuthProvider,signInWithPopup,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+{
+const PAL=['#3d5cff','#3d5cff','#f2f3f8','#ff5a4a','#ffd23f','#35f0b0','#8a6bff'];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const cv=$('c'),g=cv.getContext('2d');
+let W=0,H=0,dpr=1,C=6,cols=0,rows=0,skyRows=0,life,dec,col,vari,sky=null,stars=[];
+
+/* ---------- grid ---------- */
+function rnd(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function size(){
+  dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
+  C=Math.max(4,Math.min(8,Math.floor(Math.min(W,1400)/140)));
+  cols=Math.ceil(W/C);rows=Math.ceil(H/C);
+  cv.width=W*dpr;cv.height=H*dpr;g.setTransform(dpr,0,0,dpr,0,0);
+  life=new Float32Array(cols*rows);dec=new Float32Array(cols*rows);col=new Uint8Array(cols*rows);vari=new Uint8Array(cols*rows);
+  skyRows=Math.floor((H-$('bar').offsetHeight)/C);
+  buildSky();
+}
+function buildSky(){
+  const r=rnd(2026);sky=document.createElement('canvas');sky.width=W*dpr;sky.height=H*dpr;
+  const s=sky.getContext('2d');s.setTransform(dpr,0,0,dpr,0,0);
+  const gr=s.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#04050b');gr.addColorStop(.7,'#0a1031');gr.addColorStop(1,'#0d1640');
+  s.fillStyle=gr;s.fillRect(0,0,W,H);
+  const base=skyRows,hgt=new Array(cols).fill(0);
+  let x=0;while(x<cols){const w=3+Math.floor(r()*6),h=Math.round((3+r()*12)*Math.max(.7,Math.min(1.6,rows/110)));for(let i=0;i<w&&x+i<cols;i++)hgt[x+i]=h;x+=w}
+  const sc=Math.max(.7,Math.min(1.5,rows/110));
+  // Namsan hill + tower
+  const nx=Math.floor(cols*.27),hw=Math.floor(cols*.13);
+  for(let i=-hw;i<=hw;i++){const k=nx+i;if(k<0||k>=cols)continue;hgt[k]=Math.max(hgt[k],Math.round(14*sc*Math.cos(i/hw*Math.PI/2)))}
+  const nb=base-Math.round(14*sc);
+  // Lotte tower
+  const lx=Math.floor(cols*.74),lh=Math.round(Math.min(44*sc,base*.42));
+  const cell=(cx,cy,f,c)=>{s.fillStyle=c;if(f)s.fillRect(cx*C,cy*C,C,C);else{s.strokeStyle=c;s.lineWidth=1;s.strokeRect(cx*C+.5,cy*C+.5,C-1,C-1)}};
+  for(let i=0;i<cols;i++)for(let j=0;j<hgt[i];j++){const y=base-1-j;cell(i,y,false,'#1b2662');
+    if(r()<.14){s.fillStyle=r()<.8?'rgba(255,210,63,.55)':'rgba(180,200,255,.5)';s.fillRect(i*C+C*.25,y*C+C*.25,C*.5,C*.5)}}
+  const th=Math.round(16*sc);
+  for(let j=0;j<th;j++)cell(nx,nb-1-j,true,'#2a3a8f');
+  for(let i=-1;i<=1;i++)cell(nx+i,nb-Math.round(th*.7),true,'#c8d2ff');
+  for(let j=0;j<lh;j++){const t=j/lh,w=Math.max(0,Math.round(2.6*(1-t)));for(let i=-w;i<=w;i++)cell(lx+i,base-1-j,i===0||j%3===0,i===0?'#3049c4':'#24318a')}
+  stars=[];for(let i=0;i<Math.round(cols*rows/260);i++)stars.push({x:Math.floor(r()*cols),y:Math.floor(r()*base*.7),p:r()*6});
+  starTop={nx,ny:nb-th,lx,ly:base-lh};
+}
+let starTop={};
+const resizer=new ResizeObserver(size);resizer.observe(document.body);size();
+
+/* ---------- cell shapes ---------- */
+function shape(x,y,l,v,c){
+  const px=x*C,py=y*C,h=C/2;
+  g.fillStyle=c;
+  let k;
+  if(l>.82)k=0;else if(l>.62)k=v%3===0?1:2;else if(l>.42)k=v%2?3:4;else if(l>.22)k=5;else k=v%3?6:7;
+  switch(k){
+    case 0:g.fillRect(px,py,C,C);break;
+    case 1:g.fillRect(px,py,h,h);g.fillRect(px+h,py+h,h,h);break; // checker
+    case 2:g.beginPath();g.moveTo(px+h,py+h);g.lineTo(px,py);g.lineTo(px+h,py);g.moveTo(px+h,py+h);g.lineTo(px+C,py);g.lineTo(px+C,py+h);g.moveTo(px+h,py+h);g.lineTo(px+C,py+C);g.lineTo(px+h,py+C);g.moveTo(px+h,py+h);g.lineTo(px,py+C);g.lineTo(px,py+h);g.fill();break; // pinwheel
+    case 3:g.beginPath();g.moveTo(px,py);g.lineTo(px+C,py);g.lineTo(px+h,py+h);g.moveTo(px,py+C);g.lineTo(px+C,py+C);g.lineTo(px+h,py+h);g.fill();break; // hourglass
+    case 4:g.beginPath();const o=v%4;if(o===0){g.moveTo(px,py);g.lineTo(px+C,py);g.lineTo(px,py+C)}else if(o===1){g.moveTo(px+C,py);g.lineTo(px+C,py+C);g.lineTo(px,py)}else if(o===2){g.moveTo(px+C,py+C);g.lineTo(px,py+C);g.lineTo(px+C,py)}else{g.moveTo(px,py+C);g.lineTo(px,py);g.lineTo(px+C,py+C)}g.fill();break; // triangle
+    case 5:g.strokeStyle=c;g.lineWidth=1;g.strokeRect(px+.5,py+.5,C-1,C-1);break; // outline
+    case 6:g.fillRect(px+C*.25,py+C*.25,h,h);break; // dot
+    case 7:g.fillRect(px,py,C,1);g.fillRect(px,py,1,C);break; // corner line
+  }
+}
+function stamp(x,y,ci,l=1){x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=cols||y>=rows)return;const i=y*cols+x;if(life[i]<l){life[i]=l;col[i]=ci;vari[i]=Math.random()*255|0}}
+
+/* ---------- particles ---------- */
+const P=[],R=[];
+const G=.0065; // gravity, cells per frame²
+function stampD(x,y,c,l,d){x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=cols||y>=skyRows)return;const i=y*cols+x;if(life[i]<l){life[i]=l;col[i]=c;dec[i]=d;if(l>.9||!vari[i])vari[i]=Math.random()*255|0}}
+function burst(x,y,c,big){
+  const type=Math.random(),n=big?150:90+Math.random()*50|0,base=(big?1.15:.85)*(0.8+Math.random()*.4);
+  const c2=Math.random()<.35?Math.floor(Math.random()*PAL.length):c;
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2;
+    let v=type<.3?base*(.92+Math.random()*.08):base*Math.sqrt(Math.random()); // ring vs peony
+    const willow=type>.8;
+    P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,age:0,max:(willow?120:70)+Math.random()*40,c:i%5===0?c2:c,drag:willow?.955:.962,g:willow?G*1.3:G,tw:Math.random()<.4});
+  }
+  // bright core flash
+  for(let k=-1;k<=1;k++)for(let j=-1;j<=1;j++)stampD(x+k,y+j,2,1,.08);
+}
+function rocket(x,ty,c,big,fromY){
+  const y0=fromY??skyRows-1,dist=Math.max(8,y0-ty);
+  R.push({x,y:y0,vx:(Math.random()-.5)*.08,vy:-Math.sqrt(2*G*2.4*dist),c,big,ty});
+}
+function launchRandom(){rocket(cols*(.12+Math.random()*.76),skyRows*(.12+Math.random()*.35),Math.floor(Math.random()*PAL.length),Math.random()<.2)}
+// a message turns into pixels that lift off the input, then a rocket carries them up
+function sendOff(m){
+  const r=$('text').getBoundingClientRect(),c=ci(m.color);
+  const n=Math.min(80,12+m.text.length*3);
+  for(let i=0;i<n;i++){const x=(r.left+Math.random()*r.width)/C,y=(r.top+r.height/2)/C;
+    P.push({x,y:Math.min(y,skyRows-1),vx:(Math.random()-.5)*.25,vy:-(.15+Math.random()*.35),age:0,max:40+Math.random()*40,c,drag:.985,g:-.002,tw:true,lift:1})}
+  const x=cols*(.3+Math.random()*.4);
+  if(reduce){burst(x,skyRows*.3,c,true);return}
+  setTimeout(()=>rocket(x,skyRows*.26,c,true),350);
+  for(let k=0;k<3;k++)setTimeout(()=>rocket(cols*(.15+Math.random()*.7),skyRows*(.18+Math.random()*.25),k?Math.floor(Math.random()*PAL.length):c,false),1300+k*450);
+}
+const ci=c=>Math.max(0,PAL.indexOf(c));
+function step(){
+  for(let i=R.length-1;i>=0;i--){const r=R[i];r.vy+=G*2.4;r.x+=r.vx;r.y+=r.vy;
+    stampD(r.x,r.y,2,1,.09);stampD(r.x,r.y+1,4,.6,.07);if(Math.random()<.5)stampD(r.x+(Math.random()<.5?-1:1),r.y+2,4,.4,.06);
+    if(r.vy>=-.05||r.y<=r.ty){burst(r.x,r.y,r.c,r.big);R.splice(i,1)}}
+  for(let i=P.length-1;i>=0;i--){const p=P[i];p.age++;p.vx*=p.drag;p.vy=p.vy*p.drag+p.g;p.x+=p.vx;p.y+=p.vy;
+    const k=1-p.age/p.max;if(k<=0||p.y>=skyRows){P.splice(i,1);continue}
+    if(p.tw&&k<.45&&Math.random()<.5)continue; // twinkle out
+    stampD(p.x,p.y,p.c,Math.min(1,k*1.25),p.lift?.06:.035+(1-k)*.03)}
+}
+let last=0,acc=0,next=90;
+function draw(now){
+  requestAnimationFrame(draw);
+  if(document.hidden){last=now;return}
+  acc+=Math.min(100,now-last);last=now;
+  let steps=0;while(acc>=16.7&&steps<4){acc-=16.7;steps++;step();
+    for(let i=0;i<life.length;i++)if(life[i]>0)life[i]-=dec[i];
+    if(!reduce&&--next<=0){next=150+Math.random()*130|0;launchRandom();if(Math.random()<.3)setTimeout(launchRandom,250)}}
+  g.drawImage(sky,0,0,W,H);
+  for(const s of stars){const a=reduce?.5:.25+.3*Math.sin(now/800+s.p);if(a>.2){g.fillStyle=`rgba(220,228,255,${a})`;g.fillRect(s.x*C+C*.35,s.y*C+C*.35,C*.3,C*.3)}}
+  if(reduce||Math.sin(now/400)>0){g.fillStyle='#ff3b3b';g.fillRect(starTop.nx*C,(starTop.ny-1)*C,C,C);g.fillRect(starTop.lx*C,(starTop.ly-1)*C,C,C)}
+  for(let y=0;y<rows;y++){const r=y*cols;for(let x=0;x<cols;x++){const l=life[r+x];if(l>0){g.globalAlpha=Math.min(1,l*1.6);shape(x,y,l,vari[r+x],PAL[col[r+x]]||PAL[0])}}}
+  g.globalAlpha=1;
+}
+requestAnimationFrame(draw);
+
+cv.addEventListener('pointerdown',e=>{const x=e.clientX/C,y=e.clientY/C;if(y<skyRows-4){if(reduce)burst(x,y,Math.floor(Math.random()*PAL.length));else rocket(x,y,Math.floor(Math.random()*PAL.length),false)}});
+if(!reduce)setTimeout(()=>{rocket(cols*.32,skyRows*.3,0,true);setTimeout(()=>rocket(cols*.68,skyRows*.24,3,false),500)},300);
+
+/* ---------- UI ---------- */
+const nameI=$('name'),anonI=$('anon'),textI=$('text'),drawer=$('drawer');
+try{nameI.value=localStorage.getItem('gb-name')||''}catch(_){}
+anonI.addEventListener('change',()=>{nameI.disabled=anonI.checked});
+$('open').addEventListener('click',()=>{drawer.classList.add('on');$('close').focus()});
+$('close').addEventListener('click',()=>{drawer.classList.remove('on');$('open').focus()});
+addEventListener('keydown',e=>{if(e.key==='Escape')drawer.classList.remove('on')});
+const note=t=>{$('note').textContent=t||''};
+
+/* ---------- data (Firebase) ---------- */
+// ▼▼▼ Firebase 콘솔에서 복사한 설정으로 바꿔주세요 ▼▼▼
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_PROJECT.firebaseapp.com",
+  projectId: "YOUR_PROJECT",
+  storageBucket: "YOUR_PROJECT.appspot.com",
+  messagingSenderId: "000000000000",
+  appId: "YOUR_APP_ID"
+};
+// ▲▲▲ 여기까지 ▲▲▲
+const configured=!firebaseConfig.apiKey.startsWith('YOUR');
+const fbApp=configured?initializeApp(firebaseConfig):null;
+const db=fbApp?getFirestore(fbApp):null,auth=fbApp?getAuth(fbApp):null;
+const isAdminView=location.hash==='#admin';
+let all=[],unsub=null,lastSent=0;
+const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+function render(){
+  $('total').textContent=all.length;
+  if(!all.length){$('list').innerHTML='<li class="empty">아직 남긴 글이 없어요.</li>';return}
+  $('list').innerHTML=all.map((m,i)=>{const anon=m.anon||!m.name;
+    return `<li class="e" style="--c:${m.color}" data-i="${i}"><span class="sq"></span>
+      <div class="meta"><span class="who">${esc(anon?'익명':m.name)}</span><span>${esc(m.t?fmt(m.t):'')}</span>
+      <button class="del" type="button" data-id="${esc(m.id)}">삭제</button></div>
+      <p class="msg">${esc(m.text)}</p></li>`}).join('');
+}
+$('list').addEventListener('click',async e=>{
+  const del=e.target.closest('.del');
+  if(del){e.stopPropagation();
+    if(del.dataset.confirm!=='1'){del.dataset.confirm='1';del.textContent='정말 삭제?';setTimeout(()=>{if(del.isConnected){del.dataset.confirm='';del.textContent='삭제'}},3000);return}
+    try{await deleteDoc(doc(db,'entries',del.dataset.id))}catch(_){note('삭제하지 못했어요.')}
+    return}
+  const it=e.target.closest('.e');if(it){if(innerWidth<700)drawer.classList.remove('on');const m=all[+it.dataset.i];rocket(cols*(.3+Math.random()*.4),skyRows*.28,ci(m.color),true)}
+});
+
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const text=textI.value.trim();if(!text){textI.focus();return}
+  const anon=anonI.checked,name=anon?'':nameI.value.trim().slice(0,16);
+  const m={name,anon,text:text.slice(0,100),color:PAL[Math.floor(Math.random()*PAL.length)]};
+  if(!configured){sendOff(m);textI.value='';note('미리보기예요. Firebase 설정을 넣으면 실제로 저장돼요.');return}
+  if(Date.now()-lastSent<8000){note('잠깐만요, 조금 있다가 다시 남겨주세요.');return}
+  try{if(!anon)localStorage.setItem('gb-name',name)}catch(_){}
+  $('go').disabled=true;note('');
+  try{
+    await addDoc(collection(db,'entries'),{...m,t:serverTimestamp()});
+    lastSent=Date.now();sendOff(m);textI.value='';textI.blur();
+    note('남겨줘서 고마워요! 글은 세원이만 볼 수 있어요.');setTimeout(()=>{if($('note').textContent.startsWith('남겨줘서'))note('')},4000);
+  }catch(err){note('저장하지 못했어요. 잠시 후 다시 시도해 주세요.')}
+  finally{$('go').disabled=false}
+});
+
+// owner: open the page with #admin at the end of the address
+const adminBtn=$('admin'),logoutBtn=$('logout');
+if(isAdminView&&configured){
+  adminBtn.hidden=false;
+  adminBtn.addEventListener('click',async()=>{try{await signInWithPopup(auth,new GoogleAuthProvider())}catch(_){note('로그인하지 못했어요.')}});
+  logoutBtn.addEventListener('click',()=>{signOut(auth);drawer.classList.remove('on')});
+  onAuthStateChanged(auth,u=>{
+    if(unsub){unsub();unsub=null}
+    $('open').hidden=true;adminBtn.hidden=!!u;
+    if(!u)return;
+    unsub=onSnapshot(query(collection(db,'entries'),orderBy('t','desc'),limit(500)),s=>{
+      all=s.docs.map(d=>{const x=d.data();return{id:d.id,name:typeof x.name==='string'?x.name.slice(0,16):'',anon:!!x.anon,text:String(x.text||'').slice(0,100),color:PAL.includes(x.color)?x.color:PAL[0],t:x.t&&x.t.toMillis?x.t.toMillis():0}});
+      $('open').hidden=false;render();
+    },()=>{note('이 계정으로는 방명록을 볼 수 없어요. 주인 계정으로 로그인해 주세요.');signOut(auth)});
+  });
+}else if(!configured)note('미리보기 모드예요. Firebase 설정을 넣기 전이라 글이 저장되지 않아요.');
+}
+</script>
+</body>
+</html>
